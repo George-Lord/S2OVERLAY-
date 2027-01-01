@@ -5,23 +5,24 @@ import android.graphics.Bitmap
 object VisionDetector {
     data class Box(val x: Int, val y: Int, val w: Int, val h: Int)
 
-    // Террорист (оранжево-коричневый) — узкий диапазон
-    var tRMin = 140
-    var tRMax = 190
-    var tGMin = 75
-    var tGMax = 120
-    var tBMin = 45
-    var tBMax = 100
+    // Террорист (оранжево-коричневый) — твои замеры 179/109/88 и 147/84/52
+    var tRMin = 125
+    var tRMax = 215
+    var tGMin = 60
+    var tGMax = 140
+    var tBMin = 30
+    var tBMax = 120
 
-    // Спецназ (тёмный сине-серый) — узкий диапазон
-    var sRMin = 40
-    var sRMax = 65
-    var sGMin = 45
-    var sGMax = 70
-    var sBMin = 65
-    var sBMax = 90
+    // Спецназ (тёмный сине-серый) — твой замер 53/57/75
+    var sRMin = 30
+    var sRMax = 90
+    var sGMin = 30
+    var sGMax = 100
+    var sBMin = 45
+    var sBMax = 115
 
-    var minBox = 800
+    var minBox = 500
+    var maxBox = 90000
 
     fun detect(bmp: Bitmap, w: Int, h: Int): List<Box> {
         val bw = bmp.width
@@ -30,9 +31,18 @@ object VisionDetector {
         bmp.getPixels(px, 0, bw, 0, 0, bw, bh)
 
         val mask = BooleanArray(bw * bh)
+        val cx = w / 2
+        val cy = h / 2
+        val ignoreRadius = (minOf(w, h) * 0.20f).toInt()
+        val ignoreR2 = ignoreRadius * ignoreRadius
+
         for (y in 0 until minOf(h, bh)) {
             val row = y * bw
             for (x in 0 until minOf(w, bw)) {
+                val dx = x - cx
+                val dy = y - cy
+                if (dx * dx + dy * dy < ignoreR2) continue
+
                 val c = px[row + x]
                 val r = (c shr 16) and 0xFF
                 val g = (c shr 8) and 0xFF
@@ -75,10 +85,10 @@ object VisionDetector {
                     if (pxY < bh - 1) { val n = p + bw; if (mask[n] && !visited[n]) { visited[n] = true; stack[sp++] = n } }
                 }
 
-                if (count >= minBox) {
+                if (count in minBox..maxBox) {
                     val bwBox = maxX - minX
                     val bhBox = maxY - minY
-                    if (bhBox >= 20 && bwBox >= 6) {
+                    if (bhBox >= 16 && bwBox >= 5) {
                         boxes.add(Box(minX, minY, bwBox, bhBox))
                     }
                 }
