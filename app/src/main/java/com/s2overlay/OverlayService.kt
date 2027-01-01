@@ -86,10 +86,13 @@ val ovW = overlayView?.width?.takeIf { it > 0 } ?: w
 val ovH = overlayView?.height?.takeIf { it > 0 } ?: h
 val sx = ovW.toFloat() / bmpW.toFloat()
 val sy = ovH.toFloat() / h.toFloat()
-val cx = ovW / 2f
-val cy = ovH / 2f
 val out = boxes.map {
-VisionDetector.Box((it.x * sx - cx).toInt(), (it.y * sy - cy).toInt(), (it.w * sx).toInt(), (it.h * sy).toInt())
+VisionDetector.Box(
+(it.x * sx).toInt(),
+(it.y * sy).toInt(),
+(it.w * sx).toInt(),
+(it.h * sy).toInt()
+)
 }
 overlayView?.setBoxes(out)
 }
