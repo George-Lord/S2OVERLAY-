@@ -4,43 +4,19 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.util.DisplayMetrics
 import android.view.View
 
 class OverlayView(context: Context) : View(context) {
 
     private var boxes: List<VisionDetector.Box> = emptyList()
+    private var cx = 0f
+    private var cy = 0f
 
-    private val boxPaint = Paint().apply {
-        color = Color.GREEN
-        style = Paint.Style.STROKE
-        strokeWidth = 4f
-        isAntiAlias = true
-    }
-    private val linePaint = Paint().apply {
-        color = Color.argb(180, 0, 255, 0)
-        style = Paint.Style.STROKE
-        strokeWidth = 2f
-        isAntiAlias = true
-    }
-    private val textPaint = Paint().apply {
-        color = Color.GREEN
-        textSize = 24f
-        isAntiAlias = true
-    }
-    private val crossPaint = Paint().apply {
-        color = Color.GREEN
-        style = Paint.Style.STROKE
-        strokeWidth = 2f
-        isAntiAlias = true
-    }
-    private val fovPaint = Paint().apply {
-        color = Color.argb(60, 0, 255, 0)
-        style = Paint.Style.STROKE
-        strokeWidth = 2f
-        isAntiAlias = true
-    }
-
+    private val boxPaint = Paint().apply { color = Color.GREEN; style = Paint.Style.STROKE; strokeWidth = 4f; isAntiAlias = true }
+    private val linePaint = Paint().apply { color = Color.argb(180, 0, 255, 0); style = Paint.Style.STROKE; strokeWidth = 2f; isAntiAlias = true }
+    private val textPaint = Paint().apply { color = Color.GREEN; textSize = 24f; isAntiAlias = true }
+    private val crossPaint = Paint().apply { color = Color.GREEN; style = Paint.Style.STROKE; strokeWidth = 2f; isAntiAlias = true }
+    private val fovPaint = Paint().apply { color = Color.argb(60, 0, 255, 0); style = Paint.Style.STROKE; strokeWidth = 2f; isAntiAlias = true }
     private var fovRadius = 420f
 
     fun setBoxes(b: List<VisionDetector.Box>) {
@@ -48,17 +24,15 @@ class OverlayView(context: Context) : View(context) {
         postInvalidate()
     }
 
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        // центр строго по размеру самого окна, которое MATCH_PARENT
+        cx = w / 2f
+        cy = h / 2f
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-
-        // берём реальные размеры экрана в текущей ориентации
-        val dm: DisplayMetrics = resources.displayMetrics
-        val sw = dm.widthPixels
-        val sh = dm.heightPixels
-
-        // в ландшафте sw > sh, центр всегда по середине экрана
-        val cx = maxOf(sw, sh) / 2f
-        val cy = minOf(sw, sh) / 2f
 
         canvas.drawCircle(cx, cy, fovRadius, fovPaint)
 
