@@ -5,8 +5,19 @@ import android.graphics.Bitmap
 object VisionDetector {
     data class Box(val x: Int, val y: Int, val w: Int, val h: Int)
 
-    var redLo = 170
-    var redHi = 255
+    // Оранжевый (террористы)
+    var oRMin = 150
+    var oRMax = 255
+    var oGMin = 60
+    var oGMax = 160
+    var oBMax = 80
+
+    // Синий/тёмно-синий (спецназ)
+    var bRMax = 90
+    var bGMax = 140
+    var bBMin = 100
+    var bBMax = 255
+
     var minBox = 1500
 
     fun detect(bmp: Bitmap, w: Int, h: Int): List<Box> {
@@ -23,8 +34,11 @@ object VisionDetector {
                 val r = (c shr 16) and 0xFF
                 val g = (c shr 8) and 0xFF
                 val b = c and 0xFF
-                // ярко-красный контур: красный высокий, зелёный и синий низкие
-                if (r >= redLo && g < 70 && b < 70) {
+
+                val isOrange = r in oRMin..oRMax && g in oGMin..oGMax && b <= oBMax && r > g + 30
+                val isBlue = r <= bRMax && g <= bGMax && b in bBMin..bBMax && b > r + 40 && b > g
+
+                if (isOrange || isBlue) {
                     mask[row + x] = true
                 }
             }
@@ -60,11 +74,10 @@ object VisionDetector {
                     if (pxY < bh - 1) { val n = p + bw; if (mask[n] && !visited[n]) { visited[n] = true; stack[sp++] = n } }
                 }
 
-                // фильтр: достаточно большая область и похожа на вертикальный силуэт
                 if (count >= minBox) {
                     val bwBox = maxX - minX
                     val bhBox = maxY - minY
-                    if (bhBox >= 40 && bwBox >= 10 && bhBox > bwBox * 0.8) {
+                    if (bhBox >= 25 && bwBox >= 8) {
                         boxes.add(Box(minX, minY, bwBox, bhBox))
                     }
                 }
