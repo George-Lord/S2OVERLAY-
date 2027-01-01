@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.util.DisplayMetrics
 import android.view.View
 
 class OverlayView(context: Context) : View(context) {
@@ -50,8 +51,14 @@ class OverlayView(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
 
-        val cx = width / 2f
-        val cy = height / 2f
+        // берём реальные размеры экрана в текущей ориентации
+        val dm: DisplayMetrics = resources.displayMetrics
+        val sw = dm.widthPixels
+        val sh = dm.heightPixels
+
+        // в ландшафте sw > sh, центр всегда по середине экрана
+        val cx = maxOf(sw, sh) / 2f
+        val cy = minOf(sw, sh) / 2f
 
         canvas.drawCircle(cx, cy, fovRadius, fovPaint)
 
