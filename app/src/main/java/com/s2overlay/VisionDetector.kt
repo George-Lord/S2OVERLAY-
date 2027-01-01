@@ -21,7 +21,7 @@ object VisionDetector {
     var sBMin = 45
     var sBMax = 115
 
-    var minBox = 500
+    var minBox = 1500
     var maxBox = 90000
 
     fun detect(bmp: Bitmap, w: Int, h: Int): List<Box> {
