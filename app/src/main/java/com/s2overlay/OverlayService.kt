@@ -69,7 +69,16 @@ val h = dm.heightPixels
 reader = ImageReader.newInstance(w, h, PixelFormat.RGBA_8888, 2)
 vDisplay = projection?.createVirtualDisplay("s2overlay", w, h, dm.densityDpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader?.surface, null, null)
 overlayView = OverlayView(this)
-val lp = WindowManager.LayoutParams(w, h, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT)
+val lp = WindowManager.LayoutParams(
+WindowManager.LayoutParams.MATCH_PARENT,
+WindowManager.LayoutParams.MATCH_PARENT,
+WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+PixelFormat.TRANSLUCENT
+)
+lp.gravity = android.view.Gravity.TOP or android.view.Gravity.START
 wm.addView(overlayView, lp)
 running = true
 thread = Thread {
@@ -82,19 +91,7 @@ val bmp = Bitmap.createBitmap(bmpW, h, Bitmap.Config.ARGB_8888)
 bmp.copyPixelsFromBuffer(plane.buffer)
 img.close()
 val boxes = VisionDetector.detect(bmp, bmpW, h)
-val ovW = overlayView?.width?.takeIf { it > 0 } ?: w
-val ovH = overlayView?.height?.takeIf { it > 0 } ?: h
-val sx = ovW.toFloat() / bmpW.toFloat()
-val sy = ovH.toFloat() / h.toFloat()
-val out = boxes.map {
-VisionDetector.Box(
-(it.x * sx).toInt(),
-(it.y * sy).toInt(),
-(it.w * sx).toInt(),
-(it.h * sy).toInt()
-)
-}
-overlayView?.setBoxes(out)
+overlayView?.setBoxes(boxes)
 }
 Thread.sleep(60)
 }
