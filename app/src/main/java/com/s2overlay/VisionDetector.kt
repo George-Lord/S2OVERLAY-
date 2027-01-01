@@ -5,24 +5,8 @@ import android.graphics.Bitmap
 object VisionDetector {
     data class Box(val x: Int, val y: Int, val w: Int, val h: Int)
 
-    // Террорист (оранжево-коричневый) — твои замеры 179/109/88 и 147/84/52
-    var tRMin = 125
-    var tRMax = 215
-    var tGMin = 60
-    var tGMax = 140
-    var tBMin = 30
-    var tBMax = 120
-
-    // Спецназ (тёмный сине-серый) — твой замер 53/57/75
-    var sRMin = 30
-    var sRMax = 90
-    var sGMin = 30
-    var sGMax = 100
-    var sBMin = 45
-    var sBMax = 115
-
-    var minBox = 1500
-    var maxBox = 90000
+    var minBox = 900
+    var maxBox = 80000
 
     fun detect(bmp: Bitmap, w: Int, h: Int): List<Box> {
         val bw = bmp.width
@@ -31,25 +15,18 @@ object VisionDetector {
         bmp.getPixels(px, 0, bw, 0, 0, bw, bh)
 
         val mask = BooleanArray(bw * bh)
-        val cx = w / 2
-        val cy = h / 2
-        val ignoreRadius = (minOf(w, h) * 0.20f).toInt()
-        val ignoreR2 = ignoreRadius * ignoreRadius
-
-        for (y in 0 until minOf(h, bh)) {
+        for (y in 0 until bh) {
             val row = y * bw
-            for (x in 0 until minOf(w, bw)) {
-                val dx = x - cx
-                val dy = y - cy
-                if (dx * dx + dy * dy < ignoreR2) continue
-
+            for (x in 0 until bw) {
                 val c = px[row + x]
                 val r = (c shr 16) and 0xFF
                 val g = (c shr 8) and 0xFF
                 val b = c and 0xFF
 
-                val isTerror = r in tRMin..tRMax && g in tGMin..tGMax && b in tBMin..tBMax
-                val isSpec = r in sRMin..sRMax && g in sGMin..sGMax && b in sBMin..sBMax
+                // широкий оттенок оранжево-коричневого
+                val isTerror = r > 100 && r > g + 25 && r > b + 40 && g > 35 && b > 15
+                // широкий оттенок тёмно-синего
+                val isSpec = b > 45 && b > r + 10 && b >= g - 15 && r < 140
 
                 if (isTerror || isSpec) mask[row + x] = true
             }
@@ -59,8 +36,8 @@ object VisionDetector {
         val boxes = ArrayList<Box>()
         val stack = IntArray(bw * bh)
 
-        for (y in 0 until minOf(h, bh)) {
-            for (x in 0 until minOf(w, bw)) {
+        for (y in 0 until bh) {
+            for (x in 0 until bw) {
                 val start = y * bw + x
                 if (!mask[start] || visited[start]) continue
                 var sp = 0
@@ -88,7 +65,9 @@ object VisionDetector {
                 if (count in minBox..maxBox) {
                     val bwBox = maxX - minX
                     val bhBox = maxY - minY
-                    if (bhBox >= 16 && bwBox >= 5) {
+                    // вертикальный силуэт, не касается краёв экрана
+                    val notAtEdge = minX > 4 && minY > 4 && maxX < bw - 4 && maxY < bh - 4
+                    if (bhBox >= 25 && bwBox >= 8 && bhBox > bwBox * 1.3 && bhBox < bwBox * 5 && notAtEdge) {
                         boxes.add(Box(minX, minY, bwBox, bhBox))
                     }
                 }
