@@ -22,9 +22,11 @@ class OverlayView(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         for (b in boxes) {
+            val top = (height - (b.y + b.h)).toFloat()
+            val bottom = (height - b.y).toFloat()
             canvas.drawRect(
-                b.x.toFloat(), b.y.toFloat(),
-                (b.x + b.w).toFloat(), (b.y + b.h).toFloat(),
+                b.x.toFloat(), top,
+                (b.x + b.w).toFloat(), bottom,
                 paint
             )
         }
