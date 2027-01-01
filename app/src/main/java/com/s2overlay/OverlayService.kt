@@ -38,11 +38,8 @@ class OverlayService : Service() {
         super.onCreate()
         wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val ch = NotificationChannel(
-                CHANNEL_ID, "S2Overlay", NotificationManager.IMPORTANCE_LOW
-            )
-            (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
-                .createNotificationChannel(ch)
+            val ch = NotificationChannel(CHANNEL_ID, "S2Overlay", NotificationManager.IMPORTANCE_LOW)
+            (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(ch)
         }
     }
 
@@ -106,8 +103,19 @@ class OverlayService : Service() {
                     val bmp = Bitmap.createBitmap(bmpW, h, Bitmap.Config.ARGB_8888)
                     bmp.copyPixelsFromBuffer(plane.buffer)
                     img.close()
-                    val boxes = VisionDetector.detect(bmp, w, h)
-                    overlayView?.setBoxes(boxes)
+
+                    // масштабируем координаты из bmpW в ширину экрана w
+                    val boxes = VisionDetector.detect(bmp, bmpW, h)
+                    val scale = w.toFloat() / bmpW.toFloat()
+                    val scaled = boxes.map {
+                        VisionDetector.Box(
+                            (it.x * scale).toInt(),
+                            it.y,
+                            (it.w * scale).toInt(),
+                            it.h
+                        )
+                    }
+                    overlayView?.setBoxes(scaled)
                 }
                 Thread.sleep(60)
             }
