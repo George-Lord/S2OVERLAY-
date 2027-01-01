@@ -104,18 +104,17 @@ class OverlayService : Service() {
                     bmp.copyPixelsFromBuffer(plane.buffer)
                     img.close()
 
-                    // масштабируем координаты из bmpW в ширину экрана w
+                    // координаты в системе bmpW x h -> нормируем в 0..1
                     val boxes = VisionDetector.detect(bmp, bmpW, h)
-                    val scale = w.toFloat() / bmpW.toFloat()
-                    val scaled = boxes.map {
+                    val norm = boxes.map {
                         VisionDetector.Box(
-                            (it.x * scale).toInt(),
-                            it.y,
-                            (it.w * scale).toInt(),
-                            it.h
+                            (it.x * 1000 / bmpW),
+                            (it.y * 1000 / h),
+                            (it.w * 1000 / bmpW),
+                            (it.h * 1000 / h)
                         )
                     }
-                    overlayView?.setBoxes(scaled)
+                    overlayView?.setBoxes(norm)
                 }
                 Thread.sleep(60)
             }
