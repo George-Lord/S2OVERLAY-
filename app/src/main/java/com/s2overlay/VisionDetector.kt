@@ -5,9 +5,9 @@ import android.graphics.Bitmap
 object VisionDetector {
     data class Box(val x: Int, val y: Int, val w: Int, val h: Int)
 
-    var redLo = 90
+    var redLo = 170
     var redHi = 255
-    var minBox = 900
+    var minBox = 1500
 
     fun detect(bmp: Bitmap, w: Int, h: Int): List<Box> {
         val bw = bmp.width
@@ -23,7 +23,8 @@ object VisionDetector {
                 val r = (c shr 16) and 0xFF
                 val g = (c shr 8) and 0xFF
                 val b = c and 0xFF
-                if (r in redLo..redHi && g < r * 0.75f && b < r * 0.75f) {
+                // ярко-красный контур: красный высокий, зелёный и синий низкие
+                if (r >= redLo && g < 70 && b < 70) {
                     mask[row + x] = true
                 }
             }
@@ -59,8 +60,13 @@ object VisionDetector {
                     if (pxY < bh - 1) { val n = p + bw; if (mask[n] && !visited[n]) { visited[n] = true; stack[sp++] = n } }
                 }
 
+                // фильтр: достаточно большая область и похожа на вертикальный силуэт
                 if (count >= minBox) {
-                    boxes.add(Box(minX, minY, maxX - minX, maxY - minY))
+                    val bwBox = maxX - minX
+                    val bhBox = maxY - minY
+                    if (bhBox >= 40 && bwBox >= 10 && bhBox > bwBox * 0.8) {
+                        boxes.add(Box(minX, minY, bwBox, bhBox))
+                    }
                 }
             }
         }
