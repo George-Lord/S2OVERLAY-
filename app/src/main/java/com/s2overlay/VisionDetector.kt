@@ -5,20 +5,23 @@ import android.graphics.Bitmap
 object VisionDetector {
     data class Box(val x: Int, val y: Int, val w: Int, val h: Int)
 
-    // Оранжевый (террористы)
-    var oRMin = 150
-    var oRMax = 255
-    var oGMin = 60
-    var oGMax = 160
-    var oBMax = 80
+    // Террорист (оранжево-коричневый) — узкий диапазон
+    var tRMin = 140
+    var tRMax = 190
+    var tGMin = 75
+    var tGMax = 120
+    var tBMin = 45
+    var tBMax = 100
 
-    // Синий/тёмно-синий (спецназ)
-    var bRMax = 90
-    var bGMax = 140
-    var bBMin = 100
-    var bBMax = 255
+    // Спецназ (тёмный сине-серый) — узкий диапазон
+    var sRMin = 40
+    var sRMax = 65
+    var sGMin = 45
+    var sGMax = 70
+    var sBMin = 65
+    var sBMax = 90
 
-    var minBox = 1500
+    var minBox = 800
 
     fun detect(bmp: Bitmap, w: Int, h: Int): List<Box> {
         val bw = bmp.width
@@ -35,12 +38,10 @@ object VisionDetector {
                 val g = (c shr 8) and 0xFF
                 val b = c and 0xFF
 
-                val isOrange = r in oRMin..oRMax && g in oGMin..oGMax && b <= oBMax && r > g + 30
-                val isBlue = r <= bRMax && g <= bGMax && b in bBMin..bBMax && b > r + 40 && b > g
+                val isTerror = r in tRMin..tRMax && g in tGMin..tGMax && b in tBMin..tBMax
+                val isSpec = r in sRMin..sRMax && g in sGMin..sGMax && b in sBMin..sBMax
 
-                if (isOrange || isBlue) {
-                    mask[row + x] = true
-                }
+                if (isTerror || isSpec) mask[row + x] = true
             }
         }
 
@@ -77,7 +78,7 @@ object VisionDetector {
                 if (count >= minBox) {
                     val bwBox = maxX - minX
                     val bhBox = maxY - minY
-                    if (bhBox >= 25 && bwBox >= 8) {
+                    if (bhBox >= 20 && bwBox >= 6) {
                         boxes.add(Box(minX, minY, bwBox, bhBox))
                     }
                 }
