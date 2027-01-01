@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.util.DisplayMetrics
 import android.view.View
 
 class OverlayView(context: Context) : View(context) {
@@ -16,6 +15,7 @@ class OverlayView(context: Context) : View(context) {
     private val textPaint = Paint().apply { color = Color.GREEN; textSize = 24f; isAntiAlias = true }
     private val crossPaint = Paint().apply { color = Color.GREEN; style = Paint.Style.STROKE; strokeWidth = 2f; isAntiAlias = true }
     private val fovPaint = Paint().apply { color = Color.argb(60, 0, 255, 0); style = Paint.Style.STROKE; strokeWidth = 2f; isAntiAlias = true }
+
     private var fovRadius = 420f
 
     fun setBoxes(b: List<VisionDetector.Box>) {
@@ -26,12 +26,8 @@ class OverlayView(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
 
-        val dm: DisplayMetrics = resources.displayMetrics
-        val sw = dm.widthPixels
-        val sh = dm.heightPixels
-
-        val cx = sw / 2f
-        val cy = sh / 2f
+        val cx = width / 2f
+        val cy = height / 2f
 
         canvas.drawCircle(cx, cy, fovRadius, fovPaint)
 
