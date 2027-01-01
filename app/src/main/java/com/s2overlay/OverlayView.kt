@@ -50,13 +50,8 @@ class OverlayView(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
 
-        // в ландшафте width > height; если пришло наоборот — меняем оси местами
-        val w = width.toFloat()
-        val h = height.toFloat()
-        val landscape = w >= h
-
-        val cx = if (landscape) w / 2f else h / 2f
-        val cy = if (landscape) h / 2f else w / 2f
+        val cx = width / 2f
+        val cy = height / 2f
 
         canvas.drawCircle(cx, cy, fovRadius, fovPaint)
 
