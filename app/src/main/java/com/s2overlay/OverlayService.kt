@@ -6,6 +6,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
@@ -42,6 +43,28 @@ class OverlayService : Service() {
             val ch = NotificationChannel(CHANNEL_ID, "S2Overlay", NotificationManager.IMPORTANCE_LOW)
             (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(ch)
         }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        reattachOverlay()
+    }
+
+    private fun reattachOverlay() {
+        val view = overlayView ?: return
+        try { wm.removeView(view) } catch (_: Exception) {}
+        val dm = resources.displayMetrics
+        val lp = WindowManager.LayoutParams(
+            dm.widthPixels,
+            dm.heightPixels,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        )
+        lp.gravity = Gravity.TOP or Gravity.START
+        wm.addView(view, lp)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -82,18 +105,7 @@ class OverlayService : Service() {
         )
 
         overlayView = OverlayView(this)
-        val lp = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                    WindowManager.LayoutParams.FLAG_FULLSCREEN,
-            PixelFormat.TRANSLUCENT
-        )
-        lp.gravity = Gravity.TOP or Gravity.START
-        wm.addView(overlayView, lp)
+        reattachOverlay()
 
         running = true
         thread = Thread {
@@ -105,13 +117,8 @@ class OverlayService : Service() {
                     val bmp = Bitmap.createBitmap(bmpW, h, Bitmap.Config.ARGB_8888)
                     bmp.copyPixelsFromBuffer(plane.buffer)
                     img.close()
-
                     val boxes = VisionDetector.detect(bmp, bmpW, h)
-                    val out = ArrayList<VisionDetector.Box>()
-                    for (b in boxes) {
-                        out.add(VisionDetector.Box(b.x, b.y, b.w, b.h))
-                    }
-                    overlayView?.setBoxes(out)
+                    overlayView?.setBoxes(boxes)
                 }
                 Thread.sleep(60)
             }
