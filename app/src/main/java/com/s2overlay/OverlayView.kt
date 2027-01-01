@@ -1,46 +1,117 @@
 package com.s2overlay
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
 import android.content.Context
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.Paint
-import android.view.View
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
+import android.graphics.PixelFormat
+import android.hardware.display.DisplayManager
+import android.hardware.display.VirtualDisplay
+import android.media.ImageReader
+import android.media.projection.MediaProjection
+import android.media.projection.MediaProjectionManager
+import android.os.Build
+import android.os.IBinder
+import android.view.WindowManager
+import androidx.core.app.NotificationCompat
 
-class OverlayView(context: Context) : View(context) {
-private var boxes: List<VisionDetector.Box> = emptyList()
-private val boxPaint = Paint().apply { color = Color.GREEN; style = Paint.Style.STROKE; strokeWidth = 4f; isAntiAlias = true }
-private val linePaint = Paint().apply { color = Color.argb(180, 0, 255, 0); style = Paint.Style.STROKE; strokeWidth = 2f; isAntiAlias = true }
-private val textPaint = Paint().apply { color = Color.GREEN; textSize = 24f; isAntiAlias = true }
-private val crossPaint = Paint().apply { color = Color.GREEN; style = Paint.Style.STROKE; strokeWidth = 2f; isAntiAlias = true }
-private val fovPaint = Paint().apply { color = Color.argb(60, 0, 255, 0); style = Paint.Style.STROKE; strokeWidth = 2f; isAntiAlias = true }
-private var fovRadius = 420f
+class OverlayService : Service() {
+private lateinit var wm: WindowManager
+private var overlayView: OverlayView? = null
+private var projection: MediaProjection? = null
+private var vDisplay: VirtualDisplay? = null
+private var reader: ImageReader? = null
+private var running = false
+private var thread: Thread? = null
 
-fun setBoxes(b: List<VisionDetector.Box>) { boxes = b; postInvalidate() }
+companion object { const val CHANNEL_ID = "s2overlay" }
 
-override fun onDraw(canvas: Canvas) {
-super.onDraw(canvas)
-val cx = width / 2f
-val cy = height / 2f
-canvas.drawCircle(cx, cy, fovRadius, fovPaint)
-val gap = 6f
-val len = 18f
-canvas.drawLine(cx - len, cy, cx - gap, cy, crossPaint)
-canvas.drawLine(cx + gap, cy, cx + len, cy, crossPaint)
-canvas.drawLine(cx, cy - len, cx, cy - gap, crossPaint)
-canvas.drawLine(cx, cy + gap, cx, cy + len, crossPaint)
-canvas.drawCircle(cx, cy, 1.5f, crossPaint)
-for (b in boxes) {
-val l = cx + b.x
-val t = cy + b.y
-val r = l + b.w
-val bt = t + b.h
-canvas.drawRect(l, t, r, bt, boxPaint)
-canvas.drawLine(cx, cy, (l + r) / 2f, bt, linePaint)
-val headR = b.w / 4f
-canvas.drawCircle((l + r) / 2f, t + headR, headR, boxPaint)
-canvas.drawLine((l + r) / 2f, t + headR * 2, (l + r) / 2f, bt, linePaint)
-val dist = (14000f / (b.h + 1)).toInt()
-canvas.drawText("${dist}m", l, t - 6f, textPaint)
+override fun onBind(intent: Intent?): IBinder? = null
+
+override fun onCreate() {
+super.onCreate()
+wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+val ch = NotificationChannel(CHANNEL_ID, "S2Overlay", NotificationManager.IMPORTANCE_LOW)
+(getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(ch)
 }
+}
+
+override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+val notif = NotificationCompat.Builder(this, CHANNEL_ID)
+.setContentTitle("S2Overlay")
+.setContentText("ESP")
+.setSmallIcon(android.R.drawable.ic_menu_view)
+.build()
+if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+startForeground(1, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+} else {
+startForeground(1, notif)
+}
+val code = intent?.getIntExtra("code", 0) ?: 0
+val data = intent?.getParcelableExtra<Intent>("data")
+if (data != null && !running) startProjection(code, data)
+return START_STICKY
+}
+
+private fun startProjection(code: Int, data: Intent) {
+val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+projection = mpm.getMediaProjection(code, data)
+projection?.registerCallback(object : MediaProjection.Callback() {
+override fun onStop() { running = false }
+}, null)
+
+val dm = resources.displayMetrics
+val w = dm.widthPixels
+val h = dm.heightPixels
+
+reader = ImageReader.newInstance(w, h, PixelFormat.RGBA_8888, 2)
+vDisplay = projection?.createVirtualDisplay("s2overlay", w, h, dm.densityDpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader?.surface, null, null)
+
+overlayView = OverlayView(this)
+val lp = WindowManager.LayoutParams(
+WindowManager.LayoutParams.MATCH_PARENT,
+WindowManager.LayoutParams.MATCH_PARENT,
+WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+PixelFormat.TRANSLUCENT
+)
+lp.gravity = android.view.Gravity.TOP or android.view.Gravity.START
+wm.addView(overlayView, lp)
+
+running = true
+thread = Thread {
+while (running) {
+val img = reader?.acquireLatestImage()
+if (img != null) {
+val plane = img.planes[0]
+val bmpW = plane.rowStride / plane.pixelStride
+val bmp = Bitmap.createBitmap(bmpW, h, Bitmap.Config.ARGB_8888)
+bmp.copyPixelsFromBuffer(plane.buffer)
+img.close()
+val boxes = VisionDetector.detect(bmp, bmpW, h)
+val out = boxes.map {
+VisionDetector.Box(it.x, it.y, it.w, it.h)
+}
+overlayView?.setBoxes(out)
+}
+Thread.sleep(60)
+}
+}.also { it.start() }
+}
+
+override fun onDestroy() {
+running = false
+thread?.interrupt()
+vDisplay?.release()
+reader?.close()
+projection?.stop()
+overlayView?.let { wm.removeView(it) }
+super.onDestroy()
 }
 }
