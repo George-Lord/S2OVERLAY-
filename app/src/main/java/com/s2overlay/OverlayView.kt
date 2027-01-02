@@ -29,15 +29,19 @@ class OverlayView(context: Context) : View(context) {
         val cx = width / 2f
         val cy = height / 2f
 
-        canvas.drawCircle(cx, cy, fovRadius, fovPaint)
+        // крестик и FOV чуть правее центра
+        val crossCx = cx + width * 0.03f
+        val crossCy = cy
+
+        canvas.drawCircle(crossCx, crossCy, fovRadius, fovPaint)
 
         val gap = 6f
         val len = 18f
-        canvas.drawLine(cx - len, cy, cx - gap, cy, crossPaint)
-        canvas.drawLine(cx + gap, cy, cx + len, cy, crossPaint)
-        canvas.drawLine(cx, cy - len, cx, cy - gap, crossPaint)
-        canvas.drawLine(cx, cy + gap, cx, cy + len, crossPaint)
-        canvas.drawCircle(cx, cy, 1.5f, crossPaint)
+        canvas.drawLine(crossCx - len, crossCy, crossCx - gap, crossCy, crossPaint)
+        canvas.drawLine(crossCx + gap, crossCy, crossCx + len, crossCy, crossPaint)
+        canvas.drawLine(crossCx, crossCy - len, crossCx, crossCy - gap, crossPaint)
+        canvas.drawLine(crossCx, crossCy + gap, crossCx, crossCy + len, crossPaint)
+        canvas.drawCircle(crossCx, crossCy, 1.5f, crossPaint)
 
         for (b in boxes) {
             val l = cx + b.x
@@ -45,7 +49,7 @@ class OverlayView(context: Context) : View(context) {
             val r = l + b.w
             val bt = t + b.h
             canvas.drawRect(l, t, r, bt, boxPaint)
-            canvas.drawLine(cx, cy, (l + r) / 2f, bt, linePaint)
+            canvas.drawLine(crossCx, crossCy, (l + r) / 2f, bt, linePaint)
             val headR = b.w / 4f
             canvas.drawCircle((l + r) / 2f, t + headR, headR, boxPaint)
             canvas.drawLine((l + r) / 2f, t + headR * 2, (l + r) / 2f, bt, linePaint)
