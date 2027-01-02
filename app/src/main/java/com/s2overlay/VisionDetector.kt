@@ -5,8 +5,8 @@ import android.graphics.Bitmap
 object VisionDetector {
     data class Box(val x: Int, val y: Int, val w: Int, val h: Int)
 
-    var minBox = 900
-    var maxBox = 80000
+    var minBox = 220
+    var maxBox = 90000
 
     fun detect(bmp: Bitmap, w: Int, h: Int): List<Box> {
         val bw = bmp.width
@@ -23,10 +23,8 @@ object VisionDetector {
                 val g = (c shr 8) and 0xFF
                 val b = c and 0xFF
 
-                // широкий оттенок оранжево-коричневого
-                val isTerror = r > 100 && r > g + 25 && r > b + 40 && g > 35 && b > 15
-                // широкий оттенок тёмно-синего
-                val isSpec = b > 45 && b > r + 10 && b >= g - 15 && r < 140
+                val isTerror = r > 95 && r > g + 22 && r > b + 35 && g > 30
+                val isSpec = b > 42 && b > r + 8 && b >= g - 18 && r < 150
 
                 if (isTerror || isSpec) mask[row + x] = true
             }
@@ -65,9 +63,10 @@ object VisionDetector {
                 if (count in minBox..maxBox) {
                     val bwBox = maxX - minX
                     val bhBox = maxY - minY
-                    // вертикальный силуэт, не касается краёв экрана
-                    val notAtEdge = minX > 4 && minY > 4 && maxX < bw - 4 && maxY < bh - 4
-                    if (bhBox >= 25 && bwBox >= 8 && bhBox > bwBox * 1.3 && bhBox < bwBox * 5 && notAtEdge) {
+                    val notAtEdge = minX > 4 && minY > 4 && maxX < bw - 4
+                    val touchesBottom = maxY > bh - 6
+                    val tooBigAtBottom = touchesBottom && bwBox > 120
+                    if (bhBox >= 18 && bwBox >= 5 && bhBox > bwBox * 1.1 && bhBox < bwBox * 6 && notAtEdge && !tooBigAtBottom) {
                         boxes.add(Box(minX, minY, bwBox, bhBox))
                     }
                 }
