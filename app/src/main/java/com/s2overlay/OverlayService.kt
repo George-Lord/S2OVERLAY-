@@ -50,17 +50,24 @@ class OverlayService : Service() {
         reattachOverlay()
     }
 
+    private fun landscapeDims(): Pair<Int, Int> {
+        val dm = resources.displayMetrics
+        val w = maxOf(dm.widthPixels, dm.heightPixels)
+        val h = minOf(dm.widthPixels, dm.heightPixels)
+        return Pair(w, h)
+    }
+
     private fun reattachOverlay() {
         val view = overlayView ?: return
+        val (w, h) = landscapeDims()
         try { wm.removeView(view) } catch (_: Exception) {}
-        val dm = resources.displayMetrics
         val lp = WindowManager.LayoutParams(
-            dm.widthPixels,
-            dm.heightPixels,
+            w, h,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                     WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT
         )
         lp.gravity = Gravity.TOP or Gravity.START
@@ -93,13 +100,12 @@ class OverlayService : Service() {
             override fun onStop() { running = false }
         }, null)
 
-        val dm = resources.displayMetrics
-        val w = dm.widthPixels
-        val h = dm.heightPixels
+        val (w, h) = landscapeDims()
+        val dpi = resources.displayMetrics.densityDpi
 
         reader = ImageReader.newInstance(w, h, PixelFormat.RGBA_8888, 2)
         vDisplay = projection?.createVirtualDisplay(
-            "s2overlay", w, h, dm.densityDpi,
+            "s2overlay", w, h, dpi,
             DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
             reader?.surface, null, null
         )
@@ -109,7 +115,16 @@ class OverlayService : Service() {
 
         running = true
         thread = Thread {
+            var lastCheck = 0L
             while (running) {
+                val now = System.currentTimeMillis()
+                if (now - lastCheck > 1000) {
+                    lastCheck = now
+                    val (cw, ch) = landscapeDims()
+                    val v = overlayView
+                    if (v != null && (v.width != cw || v.height != ch)) reattachOverlay()
+                }
+
                 val img = reader?.acquireLatestImage()
                 if (img != null) {
                     val plane = img.planes[0]
