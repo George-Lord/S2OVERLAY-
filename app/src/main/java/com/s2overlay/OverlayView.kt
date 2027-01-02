@@ -45,10 +45,6 @@ class OverlayView(context: Context) : View(context) {
             val r = l + b.w
             val bt = t + b.h
             canvas.drawRect(l, t, r, bt, boxPaint)
-            canvas.drawLine(cx, cy, (l + r) / 2f, bt, linePaint)
-            val headR = b.w / 4f
-            canvas.drawCircle((l + r) / 2f, t + headR, headR, boxPaint)
-            canvas.drawLine((l + r) / 2f, t + headR * 2, (l + r) / 2f, bt, linePaint)
             val dist = (14000f / (b.h + 1)).toInt()
             canvas.drawText("${dist}m", l, t - 6f, textPaint)
         }
