@@ -5,7 +5,7 @@ import android.graphics.Bitmap
 object VisionDetector {
     data class Box(val x: Int, val y: Int, val w: Int, val h: Int)
 
-    var minBox = 220
+    var minBox = 160
     var maxBox = 90000
 
     fun detect(bmp: Bitmap, w: Int, h: Int): List<Box> {
@@ -14,8 +14,9 @@ object VisionDetector {
         val px = IntArray(bw * bh)
         bmp.getPixels(px, 0, bw, 0, 0, bw, bh)
 
+        val bottomLimit = (bh * 0.78f).toInt()
         val mask = BooleanArray(bw * bh)
-        for (y in 0 until bh) {
+        for (y in 0 until bottomLimit) {
             val row = y * bw
             for (x in 0 until bw) {
                 val c = px[row + x]
@@ -24,9 +25,10 @@ object VisionDetector {
                 val b = c and 0xFF
 
                 val isTerror = r > 95 && r > g + 22 && r > b + 35 && g > 30
-                val isSpec = b > 42 && b > r + 8 && b >= g - 18 && r < 150
+                val isSpecBlue = b > 40 && b > r + 5 && b >= g - 25 && r < 160
+                val isDark = (r + g + b) < 240 && b >= r - 15 && b >= g - 15
 
-                if (isTerror || isSpec) mask[row + x] = true
+                if (isTerror || isSpecBlue || isDark) mask[row + x] = true
             }
         }
 
@@ -34,7 +36,7 @@ object VisionDetector {
         val boxes = ArrayList<Box>()
         val stack = IntArray(bw * bh)
 
-        for (y in 0 until bh) {
+        for (y in 0 until bottomLimit) {
             for (x in 0 until bw) {
                 val start = y * bw + x
                 if (!mask[start] || visited[start]) continue
@@ -57,16 +59,15 @@ object VisionDetector {
                     if (pxX > 0) { val n = p - 1; if (mask[n] && !visited[n]) { visited[n] = true; stack[sp++] = n } }
                     if (pxX < bw - 1) { val n = p + 1; if (mask[n] && !visited[n]) { visited[n] = true; stack[sp++] = n } }
                     if (pxY > 0) { val n = p - bw; if (mask[n] && !visited[n]) { visited[n] = true; stack[sp++] = n } }
-                    if (pxY < bh - 1) { val n = p + bw; if (mask[n] && !visited[n]) { visited[n] = true; stack[sp++] = n } }
+                    if (pxY < bottomLimit - 1 && pxY < bh - 1) { val n = p + bw; if (mask[n] && !visited[n]) { visited[n] = true; stack[sp++] = n } }
                 }
 
                 if (count in minBox..maxBox) {
                     val bwBox = maxX - minX
                     val bhBox = maxY - minY
                     val notAtEdge = minX > 4 && minY > 4 && maxX < bw - 4
-                    val touchesBottom = maxY > bh - 6
-                    val tooBigAtBottom = touchesBottom && bwBox > 120
-                    if (bhBox >= 18 && bwBox >= 5 && bhBox > bwBox * 1.1 && bhBox < bwBox * 6 && notAtEdge && !tooBigAtBottom) {
+                    val notTouchingBottom = maxY < bh - 6
+                    if (bhBox >= 14 && bwBox >= 4 && bhBox > bwBox * 1.1 && bhBox < bwBox * 7 && notAtEdge && notTouchingBottom) {
                         boxes.add(Box(minX, minY, bwBox, bhBox))
                     }
                 }
