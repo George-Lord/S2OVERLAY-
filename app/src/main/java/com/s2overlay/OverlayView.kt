@@ -27,7 +27,7 @@ class OverlayView(context: Context) : View(context) {
         super.onDraw(canvas)
 
         val cx = width / 2f
-        val cy = height / 2.5f
+        val cy = height / 2f
 
         canvas.drawCircle(cx, cy, fovRadius, fovPaint)
 
